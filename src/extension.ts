@@ -1,26 +1,131 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
-import * as vscode from 'vscode';
+import * as vscode from "vscode";
+import { executarComandoTerminal } from "./executarComandoTerminal";
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
+type Acao = "gerar_tela_comum" | "gerar_tela_listagem";
+
+const comandos: Record<Acao, string> = {
+  gerar_tela_comum: "rc tela",
+  gerar_tela_listagem: "rc tela listagem",
+};
+
 export function activate(context: vscode.ExtensionContext) {
+  const treeDataProvider = new TelaTreeDataProvider();
+  vscode.window.registerTreeDataProvider("gerarTelaView", treeDataProvider);
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
-	console.log('Congratulations, your extension "reactcommand" is now active!');
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      "reactcommand.gerarTela.executar",
+      (item: TelaItem) => {
+        if (item?.callback) {
+          item.callback();
+        } else {
+          vscode.window.showErrorMessage("Nenhuma ação associada ao item.");
+        }
+      }
+    )
+  );
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('reactcommand.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from ReactCommand!');
-	});
+  const setarDiretorioTrabalho = vscode.commands.registerCommand(
+    "reactcommand.setarDiretorioTrabalho",
+    async (uri: vscode.Uri) => {
+      if (!uri || !uri.fsPath) {
+        vscode.window.showErrorMessage(
+          "Nenhum diretório ou arquivo foi selecionado."
+        );
+        return;
+      }
 
-	context.subscriptions.push(disposable);
+      const caminho = uri.fsPath;
+
+      await vscode.workspace
+        .getConfiguration("reactcommand")
+        .update("pastaProjeto", caminho, vscode.ConfigurationTarget.Global);
+
+      vscode.window.showInformationMessage(
+        `Diretório de trabalho definido: ${caminho}`
+      );
+
+      // Aqui dispara o evento para atualizar o tree
+      treeDataProvider.refresh();
+    }
+  );
+
+  context.subscriptions.push(setarDiretorioTrabalho);
 }
 
-// This method is called when your extension is deactivated
 export function deactivate() {}
+
+class TelaItem extends vscode.TreeItem {
+  constructor(
+    public readonly label: string,
+    public readonly collapsibleState: vscode.TreeItemCollapsibleState,
+    public readonly command?: vscode.Command,
+    public readonly callback?: () => void // ← campo customizado
+  ) {
+    super(label, collapsibleState);
+  }
+}
+
+class TelaTreeDataProvider implements vscode.TreeDataProvider<TelaItem> {
+  private _onDidChangeTreeData: vscode.EventEmitter<TelaItem | undefined> =
+    new vscode.EventEmitter<TelaItem | undefined>();
+  readonly onDidChangeTreeData: vscode.Event<TelaItem | undefined> =
+    this._onDidChangeTreeData.event;
+
+  // método que dispara a atualização da árvore
+  refresh(): void {
+    this._onDidChangeTreeData.fire(undefined);
+  }
+
+  getTreeItem(element: TelaItem): vscode.TreeItem {
+    return element;
+  }
+
+  getChildren(element?: TelaItem): Thenable<TelaItem[]> {
+    if (!element) {
+      const pastaProjeto =
+        vscode.workspace
+          .getConfiguration("reactcommand")
+          .get<string>("pastaProjeto") || "Nenhum";
+      return Promise.resolve([
+        new TelaItem(
+          `📁 Diretório: ${pastaProjeto}`,
+          vscode.TreeItemCollapsibleState.None
+        ),
+        new TelaItem("Criar Tela", vscode.TreeItemCollapsibleState.Expanded),
+      ]);
+    }
+
+    if (element.label === "Criar Tela") {
+      const comum = new TelaItem(
+        "Comum",
+        vscode.TreeItemCollapsibleState.None,
+        {
+          command: "reactcommand.gerarTela.executar",
+          title: "Executar",
+          arguments: [], // não passa nada aqui ainda
+        },
+        () => executarComandoTerminal(comandos.gerar_tela_comum)
+      );
+
+      const listagem = new TelaItem(
+        "Listagem",
+        vscode.TreeItemCollapsibleState.None,
+        {
+          command: "reactcommand.gerarTela.executar",
+          title: "Executar",
+          arguments: [],
+        },
+        () => executarComandoTerminal(comandos.gerar_tela_listagem)
+      );
+
+      // Como o callback está dentro do item, podemos usar o item em si como argumento
+      comum.command!.arguments = [comum];
+      listagem.command!.arguments = [listagem];
+
+      return Promise.resolve([comum, listagem]);
+    }
+
+    return Promise.resolve([]);
+  }
+}

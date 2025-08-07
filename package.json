@@ -1,7 +1,7 @@
 {
   "name": "reactcommand",
   "displayName": "ReactCommand",
-  "description": "",
+  "description": "Extensão para gerar telas React via comandos customizados",
   "version": "0.0.1",
   "engines": {
     "vscode": "^1.102.0"
@@ -9,15 +9,76 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
   "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:gerarTelaView",
+    "onCommand:reactcommand.gerarTela.comum",
+    "onCommand:reactcommand.gerarTela.listagem",
+    "onCommand:reactcommand.setarDiretorioTrabalho"
+  ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "criarTela",
+          "title": "React Command",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "criarTela": [
+        {
+          "id": "gerarTelaView",
+          "name": "Telas"
+        }
+      ]
+    },
     "commands": [
       {
-        "command": "reactcommand.helloWorld",
-        "title": "Hello World"
+        "command": "reactcommand.gerarTela.comum",
+        "title": "Gerar Tela Comum"
+      },
+      {
+        "command": "reactcommand.gerarTela.listagem",
+        "title": "Gerar Tela de Listagem"
+      },
+      {
+        "command": "reactcommand.setarDiretorioTrabalho",
+        "title": "Setar como diretório de trabalho do ReactCommand"
       }
-    ]
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "reactcommand.setarDiretorioTrabalho",
+          "when": "explorerResourceIsFolder || resourceUri.scheme == 'file'",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "reactcommand.gerarTela.comum",
+          "when": "true",
+          "group": "1_reactcommand"
+        },
+        {
+          "command": "reactcommand.gerarTela.listagem",
+          "when": "true",
+          "group": "1_reactcommand"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ReactCommand",
+      "properties": {
+        "reactcommand.pastaProjeto": {
+          "type": "string",
+          "default": "",
+          "description": "Diretório padrão onde os comandos serão executados"
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
